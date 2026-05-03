@@ -6,6 +6,8 @@
 
 import { APP_CONFIG } from './constants.js';
 
+const URL_ATTRIBUTES = Object.freeze(new Set(['href', 'src', 'action', 'formaction']));
+
 /**
  * Shorthand for document.querySelector.
  * @param {string} selector - CSS selector string.
@@ -37,14 +39,24 @@ export function createElement(tag, attrs = {}, ...children) {
   const el = document.createElement(tag);
 
   for (const [key, value] of Object.entries(attrs)) {
+    if (value === null || value === undefined || value === false) {
+      continue;
+    }
+
     if (key === 'className') {
       el.className = value;
     } else if (key === 'dataset') {
       Object.assign(el.dataset, value);
     } else if (key.startsWith('on') && typeof value === 'function') {
       el.addEventListener(key.slice(2).toLowerCase(), value);
+    } else if (key.startsWith('on')) {
+      continue;
+    } else if (URL_ATTRIBUTES.has(key.toLowerCase()) && !isSafeAttributeUrl(value)) {
+      continue;
+    } else if (value === true) {
+      el.setAttribute(key, '');
     } else {
-      el.setAttribute(key, value);
+      el.setAttribute(key, String(value));
     }
   }
 
@@ -57,6 +69,24 @@ export function createElement(tag, attrs = {}, ...children) {
   }
 
   return el;
+}
+
+/**
+ * Validates URL-bearing attributes before writing them into the DOM.
+ * @param {*} value - Attribute value.
+ * @returns {boolean} Whether the URL is safe for an HTML attribute.
+ */
+function isSafeAttributeUrl(value) {
+  if (typeof value !== 'string') {
+    return false;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return false;
+  }
+
+  return /^(https?:|mailto:|tel:|#|\/(?!\/)|\.{1,2}\/)/i.test(trimmed);
 }
 
 /**

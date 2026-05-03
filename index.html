@@ -9,6 +9,7 @@
   <meta http-equiv="X-Content-Type-Options" content="nosniff">
   <meta http-equiv="X-Frame-Options" content="DENY">
   <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://translate.google.com https://translate.googleapis.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://translate.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https://generativelanguage.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.google-analytics.com https://analytics.google.com https://firebaseinstallations.googleapis.com https://translate.googleapis.com; frame-src https://www.google.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self' https://calendar.google.com; upgrade-insecure-requests">
   <meta name="keywords" content="election, education, voting, democracy, civic participation, Google Gemini AI, interactive learning">
   <meta property="og:title" content="ElectIQ — Interactive Election Process Education">
   <meta property="og:description" content="AI-powered, interactive web application that helps users understand the democratic election process through guided timelines, role-based simulations, quizzes, and conversational AI.">
@@ -34,15 +35,15 @@
       <button id="nav-toggle" aria-label="Open navigation menu" aria-expanded="false" aria-controls="nav-menu">
         <span></span><span></span><span></span>
       </button>
-      <div class="nav__menu" id="nav-menu" role="menubar">
-        <a href="#hero" class="nav__link nav__link--active" role="menuitem" aria-current="true">Home</a>
-        <a href="#assistant" class="nav__link" role="menuitem">AI Assistant</a>
-        <a href="#timeline" class="nav__link" role="menuitem">Timeline</a>
-        <a href="#simulator" class="nav__link" role="menuitem">Simulator</a>
-        <a href="#quiz" class="nav__link" role="menuitem">Quiz</a>
-        <a href="#data" class="nav__link" role="menuitem">Data</a>
-        <a href="#maps" class="nav__link" role="menuitem">Maps</a>
-        <a href="#calendar" class="nav__link" role="menuitem">Calendar</a>
+      <div class="nav__menu" id="nav-menu">
+        <a href="#hero" class="nav__link nav__link--active" aria-current="location">Home</a>
+        <a href="#assistant" class="nav__link">AI Assistant</a>
+        <a href="#timeline" class="nav__link">Timeline</a>
+        <a href="#simulator" class="nav__link">Simulator</a>
+        <a href="#quiz" class="nav__link">Quiz</a>
+        <a href="#data" class="nav__link">Data</a>
+        <a href="#maps" class="nav__link">Maps</a>
+        <a href="#calendar" class="nav__link">Calendar</a>
         <div class="a11y-toolbar" role="toolbar" aria-label="Accessibility options">
           <button id="btn-contrast" aria-label="Toggle high contrast" title="Toggle High Contrast (Alt+1)">◐</button>
           <button id="btn-font-inc" aria-label="Increase font size" title="Increase Font (Alt++)">A+</button>
@@ -211,6 +212,8 @@
           <div id="google-translate-widget" role="region" aria-label="Google Translate language selector"></div>
         </div>
       </div>
+    </section>
+
     <!-- Leaderboard (Firebase Firestore read) -->
     <section id="leaderboard" class="section" aria-labelledby="leaderboard-title">
       <div class="container">

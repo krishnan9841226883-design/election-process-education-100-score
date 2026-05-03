@@ -6,8 +6,8 @@
  */
 
 import { APP_CONFIG, CHART_CONFIG, PARTICLE_SYMBOLS } from './constants.js';
-import { enforceCSP } from './security.js';
-import { qs, qsa, throttle, showToast } from './utils.js';
+import { enforceCSP, validateInput } from './security.js';
+import { qs, qsa, throttle, showToast, createElement } from './utils.js';
 import { initAccessibility, announce, prefersReducedMotion, toggleHighContrast, adjustFontSize } from './accessibility.js';
 import { initAssistant } from './assistant.js';
 import { initTimeline } from './timeline.js';
@@ -15,10 +15,6 @@ import { initSimulator } from './simulator.js';
 import { initQuiz } from './quiz.js';
 import { initFirebase, trackSectionView, logAnalyticsEvent, signInWithGoogle, getLeaderboard, submitFeedback } from './firebase-config.js';
 import { initGoogleServices } from './google-services.js';
-import { escapeHTML } from './security.js';
-
-/** @type {string} Currently active section ID */
-let activeSection = 'hero';
 
 /**
  * Initializes the entire application.
@@ -115,7 +111,6 @@ function navigateToSection(sectionId) {
     return;
   }
 
-  activeSection = sectionId;
   section.scrollIntoView({
     behavior: prefersReducedMotion() ? 'auto' : 'smooth',
     block: 'start',
@@ -135,7 +130,11 @@ function updateActiveNav(sectionId) {
     const href = link.getAttribute('href')?.replace('#', '');
     const isActive = href === sectionId;
     link.classList.toggle('nav__link--active', isActive);
-    link.setAttribute('aria-current', isActive ? 'true' : 'false');
+    if (isActive) {
+      link.setAttribute('aria-current', 'location');
+    } else {
+      link.removeAttribute('aria-current');
+    }
   });
 }
 
@@ -470,7 +469,7 @@ function setupGoogleSignIn() {
     if (user) {
       signInBtn.classList.add('hidden');
       if (userDisplay) {
-        userDisplay.textContent = `✅ Signed in as ${escapeHTML(user.displayName || user.email || 'Google User')}`;
+        userDisplay.textContent = `Signed in as ${user.displayName || user.email || 'Google User'}`;
       }
       showToast(`Welcome, ${user.displayName || 'User'}!`, 'success');
       announce(`Signed in as ${user.displayName || 'Google User'}`);
@@ -497,24 +496,56 @@ async function loadLeaderboard() {
     return;
   }
 
-  container.innerHTML = '<p class="leaderboard__loading">Loading leaderboard...</p>';
+  container.replaceChildren(createElement('p', { className: 'leaderboard__loading' }, 'Loading leaderboard...'));
 
   const entries = await getLeaderboard();
 
   if (!entries || entries.length === 0) {
-    container.innerHTML = '<p class="leaderboard__empty">No scores yet. Be the first to take the quiz!</p>';
+    container.replaceChildren(
+      createElement('p', { className: 'leaderboard__empty' }, 'No scores yet. Be the first to take the quiz!')
+    );
     return;
   }
 
-  let html = '<table class="leaderboard__table" role="table"><thead><tr><th>Rank</th><th>Player</th><th>Score</th><th>Date</th></tr></thead><tbody>';
-  entries.forEach((entry, index) => {
-    const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}`;
-    const date = entry.timestamp ? new Date(entry.timestamp).toLocaleDateString() : '—';
-    html += `<tr><td>${medal}</td><td>${escapeHTML(entry.displayName || 'Anonymous')}</td><td>${entry.score || 0}%</td><td>${date}</td></tr>`;
+  const table = createElement('table', { className: 'leaderboard__table' });
+  const thead = createElement('thead');
+  const headerRow = createElement('tr');
+  ['Rank', 'Player', 'Score', 'Date'].forEach((label) => {
+    headerRow.appendChild(createElement('th', {}, label));
   });
-  html += '</tbody></table>';
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
 
-  container.innerHTML = html;
+  const tbody = createElement('tbody');
+  entries.forEach((entry, index) => {
+    const rank = index === 0 ? '1st' : index === 1 ? '2nd' : index === 2 ? '3rd' : `${index + 1}`;
+    const score = Number(entry.bestScore ?? entry.score ?? 0);
+    const date = formatLeaderboardDate(entry.lastAttempt || entry.timestamp);
+    const row = createElement('tr');
+
+    row.appendChild(createElement('td', {}, rank));
+    row.appendChild(createElement('td', {}, entry.displayName || 'Anonymous'));
+    row.appendChild(createElement('td', {}, `${Number.isFinite(score) ? score : 0}%`));
+    row.appendChild(createElement('td', {}, date));
+    tbody.appendChild(row);
+  });
+  table.appendChild(tbody);
+
+  container.replaceChildren(table);
+}
+
+/**
+ * Formats leaderboard timestamps for display.
+ * @param {string|number|null} value - Timestamp value.
+ * @returns {string} Localized date string or fallback.
+ */
+function formatLeaderboardDate(value) {
+  if (!value) {
+    return '-';
+  }
+
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '-' : date.toLocaleDateString();
 }
 
 /* ============================================================
@@ -534,9 +565,9 @@ function setupFeedbackForm() {
   }
 
   submitBtn.addEventListener('click', async () => {
-    const message = textArea.value.trim();
-    if (!message) {
-      showToast('Please enter your feedback before submitting.', 'warning');
+    const validation = validateInput(textArea.value, 2000);
+    if (!validation.isValid) {
+      showToast(validation.error || 'Please enter your feedback before submitting.', 'warning');
       return;
     }
 
@@ -544,7 +575,8 @@ function setupFeedbackForm() {
     submitBtn.textContent = 'Submitting...';
 
     const rating = ratingSelect ? Number(ratingSelect.value) : 5;
-    const success = await submitFeedback({ message, rating });
+    const normalizedRating = Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : 5;
+    const success = await submitFeedback({ message: validation.sanitized, rating: normalizedRating });
 
     if (success) {
       showToast('Thank you for your feedback!', 'success');

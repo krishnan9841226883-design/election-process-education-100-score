@@ -1,7 +1,9 @@
 .git
 .gitignore
+.npm-cache
+node_modules
+.env
+.env.local
+*.log
 README.md
-Dockerfile
-nginx.conf
-.eslintrc.json
 tests/

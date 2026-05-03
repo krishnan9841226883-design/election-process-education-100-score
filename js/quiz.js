@@ -6,7 +6,7 @@
  */
 
 import { QUIZ_QUESTIONS, APP_CONFIG, DIFFICULTY_COLORS, QUIZ_GRADE_THRESHOLDS } from './constants.js';
-import { qs, createElement, showToast, storage, delay, formatScore } from './utils.js';
+import { qs, createElement, storage, delay } from './utils.js';
 import { announce } from './accessibility.js';
 import { escapeHTML } from './security.js';
 import { saveQuizScore, logAnalyticsEvent } from './firebase-config.js';

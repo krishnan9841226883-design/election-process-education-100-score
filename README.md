@@ -70,6 +70,20 @@
 
 4. **Enter your Gemini API key** in the AI Assistant section
 
+### Runtime Configuration
+
+Deployment-specific Google Maps and Firebase public config values are not committed to the repository. Provide them with `window.ELECTIQ_CONFIG` before the app module loads, or with these optional meta tags in `index.html`:
+
+```html
+<meta name="electiq:maps-api-key" content="YOUR_MAPS_EMBED_API_KEY">
+<meta name="electiq:firebase:apiKey" content="YOUR_FIREBASE_API_KEY">
+<meta name="electiq:firebase:authDomain" content="YOUR_PROJECT.firebaseapp.com">
+<meta name="electiq:firebase:projectId" content="YOUR_PROJECT_ID">
+<meta name="electiq:firebase:appId" content="YOUR_FIREBASE_APP_ID">
+```
+
+If Maps or Firebase config is absent, the app falls back to a keyless Google Maps embed and localStorage persistence.
+
 ### Project Structure
 ```
 election-process-education/
@@ -81,6 +95,7 @@ election-process-education/
 ├── js/
 │   ├── app.js              # Main controller & bootstrap
 │   ├── constants.js        # All static data & config
+│   ├── public-config.js    # Runtime public config loader
 │   ├── security.js         # XSS prevention & CSP
 │   ├── utils.js            # DOM helpers & utilities
 │   ├── accessibility.js    # ARIA, focus, keyboard nav
@@ -91,6 +106,7 @@ election-process-education/
 │   ├── firebase-config.js  # Firebase Auth, Firestore, Analytics
 │   └── google-services.js  # Maps, Calendar, Translate
 ├── tests/
+│   ├── node-tests.mjs      # Automated Node test runner
 │   ├── test.html           # Test runner
 │   └── tests.js            # Unit test suite (90+ tests)
 ├── firestore.rules         # Firestore security rules
@@ -107,7 +123,7 @@ election-process-education/
 - **Rate Limiting**: API calls are rate-limited to prevent abuse
 - **Input Validation**: Length limits, type checking, pattern matching
 - **No Inline Scripts**: All JS is in external ES modules
-- **API Key Safety**: Keys stored only in client localStorage
+- **API Key Safety**: Deployment keys are loaded at runtime and Gemini keys are stored only in client localStorage
 - **Firestore Rules**: Per-collection access control (see `firestore.rules`)
 - **Security Headers**: X-Frame-Options, HSTS, Permissions-Policy, X-XSS-Protection
 
@@ -126,7 +142,14 @@ election-process-education/
 
 ## 🧪 Testing
 
-Open `tests/test.html` in a browser to run the test suite (90+ tests). Tests cover:
+Run automated checks locally:
+
+```bash
+npm test
+npm run lint
+```
+
+Open `tests/test.html` in a browser for the extended interactive test suite (90+ tests). Tests cover:
 
 - **Security**: HTML escaping, sanitization (quoted/unquoted handlers), input validation, rate limiting, CSP constants
 - **Utilities**: Score formatting, ID generation, DOM helpers, storage, toasts

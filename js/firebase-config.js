@@ -7,6 +7,7 @@
 
 import { APP_CONFIG } from './constants.js';
 import { storage } from './utils.js';
+import { PUBLIC_CONFIG, hasRequiredFirebaseConfig } from './public-config.js';
 
 /* ============================================================
  * FIREBASE CDN IMPORTS (v10 Modular SDK)
@@ -35,18 +36,11 @@ const firebaseModules = {};
 
 /**
  * Firebase project configuration.
- * Uses the Google Cloud project for seamless integration.
+ * Deployment-specific public values are read from runtime config instead of
+ * being committed to source control.
  * @constant {Object}
  */
-const FIREBASE_CONFIG = Object.freeze({
-  apiKey: 'AIzaSyBOWRq6-7AiVrYhSpHl37X09gGOdWP0KmQ',
-  authDomain: 'prompt-war-493707.firebaseapp.com',
-  projectId: 'prompt-war-493707',
-  storageBucket: 'prompt-war-493707.firebasestorage.app',
-  messagingSenderId: '912679656092',
-  appId: '1:912679656092:web:electiq2026app',
-  measurementId: 'G-ELECTIQ2026',
-});
+const FIREBASE_CONFIG = Object.freeze({ ...PUBLIC_CONFIG.firebase });
 
 /**
  * Firestore collection names used throughout the application.
@@ -68,6 +62,13 @@ const COLLECTIONS = Object.freeze({
 export async function initFirebase() {
   if (isInitialized) {
     return true;
+  }
+
+  if (!hasRequiredFirebaseConfig(FIREBASE_CONFIG)) {
+    currentUserId = storage.get('firebase_uid', `local_${Date.now()}`);
+    storage.set('firebase_uid', currentUserId);
+    console.info('[ElectIQ] Firebase config not provided; using localStorage fallback');
+    return false;
   }
 
   try {
@@ -224,16 +225,17 @@ export async function saveQuizScore(scoreData) {
     /* Update leaderboard with best score */
     const leaderboardRef = doc(db, COLLECTIONS.LEADERBOARD, currentUserId);
     const leaderboardSnap = await getDoc(leaderboardRef);
+    const existingLeaderboard = leaderboardSnap.exists() ? leaderboardSnap.data() : {};
+    const isNewBest = !leaderboardSnap.exists() || scoreData.score > (existingLeaderboard.bestScore || 0);
 
-    if (!leaderboardSnap.exists() || scoreData.score > leaderboardSnap.data().bestScore) {
-      await setDoc(leaderboardRef, {
-        userId: currentUserId,
-        bestScore: scoreData.score,
-        bestStreak: scoreData.bestStreak,
-        totalAttempts: (leaderboardSnap.exists() ? leaderboardSnap.data().totalAttempts : 0) + 1,
-        lastAttempt: new Date().toISOString(),
-      }, { merge: true });
-    }
+    await setDoc(leaderboardRef, {
+      userId: currentUserId,
+      bestScore: isNewBest ? scoreData.score : (existingLeaderboard.bestScore || scoreData.score),
+      bestStreak: isNewBest ? scoreData.bestStreak : (existingLeaderboard.bestStreak || scoreData.bestStreak),
+      totalAttempts: (existingLeaderboard.totalAttempts || 0) + 1,
+      lastAttempt: new Date().toISOString(),
+      displayName: auth?.currentUser?.displayName || auth?.currentUser?.email || 'Anonymous',
+    }, { merge: true });
 
     return true;
   } catch (error) {
@@ -312,7 +314,7 @@ export async function saveUserProgress(progressData) {
  */
 export async function getLeaderboard(limit = APP_CONFIG.LEADERBOARD_DEFAULT_LIMIT) {
   if (!db || !firebaseModules.firestore) {
-    return [];
+    return getLocalLeaderboard(limit);
   }
 
   try {
@@ -331,6 +333,26 @@ export async function getLeaderboard(limit = APP_CONFIG.LEADERBOARD_DEFAULT_LIMI
 }
 
 /**
+ * Retrieves locally stored quiz scores when Firestore is unavailable.
+ * @param {number} limit - Maximum number of entries to retrieve.
+ * @returns {Array<Object>} Local leaderboard entries.
+ */
+function getLocalLeaderboard(limit) {
+  return storage
+    .get('quiz_scores', [])
+    .slice()
+    .sort((a, b) => (b.score || 0) - (a.score || 0))
+    .slice(0, limit)
+    .map((entry, index) => ({
+      id: `local-${index}`,
+      displayName: 'Local Player',
+      bestScore: entry.score || 0,
+      bestStreak: entry.bestStreak || 0,
+      lastAttempt: entry.timestamp || null,
+    }));
+}
+
+/**
  * Submits user feedback to Firestore.
  * @param {Object} feedbackData - The feedback data.
  * @param {string} feedbackData.message - Feedback message.
@@ -341,6 +363,7 @@ export async function submitFeedback(feedbackData) {
   logAnalyticsEvent('feedback_submitted', { rating: feedbackData.rating });
 
   if (!db || !firebaseModules.firestore) {
+    saveLocalFeedback(feedbackData);
     return false;
   }
 
@@ -354,8 +377,24 @@ export async function submitFeedback(feedbackData) {
     return true;
   } catch (error) {
     console.warn('[ElectIQ] Failed to submit feedback:', error.message);
+    saveLocalFeedback(feedbackData);
     return false;
   }
+}
+
+/**
+ * Stores feedback locally when Firestore is unavailable.
+ * @param {Object} feedbackData - Feedback data.
+ */
+function saveLocalFeedback(feedbackData) {
+  const feedback = storage.get('feedback', []);
+  feedback.push({
+    userId: currentUserId,
+    message: feedbackData.message,
+    rating: feedbackData.rating,
+    timestamp: Date.now(),
+  });
+  storage.set('feedback', feedback);
 }
 
 /**

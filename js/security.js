@@ -15,7 +15,7 @@ const HTML_ENTITIES = Object.freeze({
   '<': '&lt;',
   '>': '&gt;',
   '"': '&quot;',
-  "'": '&#x27;',
+  "'": '&#39;',
   '/': '&#x2F;',
   '`': '&#96;',
 });
@@ -43,16 +43,33 @@ export function sanitizeHTML(html) {
     return '';
   }
 
-  const allowedTagPattern = SECURITY.ALLOWED_TAGS.join('|');
-  const tagRegex = new RegExp(`<(?!\\/?(${allowedTagPattern})\\b)[^>]*>`, 'gi');
-  let sanitized = html.replace(tagRegex, '');
+  const allowedTagPattern = SECURITY.ALLOWED_TAGS.map(escapeRegExp).join('|');
+  let sanitized = html;
 
-  /* Remove event handlers (covers quoted, unquoted, and spaced variants) and javascript: URLs */
+  /* Remove active content and unknown tags before allowing safe formatting tags. */
+  sanitized = sanitized.replace(/<\s*(script|style|iframe|object|embed|link|meta)\b[\s\S]*?<\s*\/\s*\1\s*>/gi, '');
+  sanitized = sanitized.replace(/<\s*(script|style|iframe|object|embed|link|meta)\b[^>]*>/gi, '');
+  sanitized = sanitized.replace(new RegExp(`<(?!\\/?(?:${allowedTagPattern})\\b)[^>]*>`, 'gi'), '');
+
+  /* Allowed tags are formatting-only; strip every attribute from them. */
+  sanitized = sanitized.replace(new RegExp(`<(${allowedTagPattern})(?:\\s+[^>]*)?>`, 'gi'), '<$1>');
+  sanitized = sanitized.replace(new RegExp(`</(${allowedTagPattern})(?:\\s+[^>]*)?>`, 'gi'), '</$1>');
+
+  /* Defense in depth for malformed attribute payloads and URL schemes. */
   sanitized = sanitized.replace(/\s*on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '');
   sanitized = sanitized.replace(/javascript\s*:/gi, '');
   sanitized = sanitized.replace(/data\s*:/gi, '');
 
   return sanitized;
+}
+
+/**
+ * Escapes characters that have special meaning inside regular expressions.
+ * @param {string} value - Raw string value.
+ * @returns {string} Regex-safe string.
+ */
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
@@ -163,8 +180,20 @@ export function isValidAPIKey(key) {
  */
 export function generateNonce() {
   const array = new Uint8Array(16);
-  crypto.getRandomValues(array);
-  return btoa(String.fromCharCode(...array));
+  const cryptoRef = globalThis.crypto;
+
+  if (!cryptoRef?.getRandomValues) {
+    throw new Error('Secure random number generator is not available.');
+  }
+
+  cryptoRef.getRandomValues(array);
+  const binary = String.fromCharCode(...array);
+
+  if (typeof btoa === 'function') {
+    return btoa(binary);
+  }
+
+  return Buffer.from(array).toString('base64');
 }
 
 /**
@@ -201,6 +230,8 @@ export function enforceCSP() {
     `frame-src ${frameSrc}`,
     "object-src 'none'",
     "base-uri 'self'",
+    "form-action 'self' https://calendar.google.com",
+    'upgrade-insecure-requests',
   ].join('; ');
 
   document.head.prepend(meta);

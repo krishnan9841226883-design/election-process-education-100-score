@@ -2,39 +2,136 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Quiz scores: authenticated users can create, no public reads
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return signedIn() && request.auth.uid == userId;
+    }
+
+    function validIsoTimestamp(fieldName) {
+      return request.resource.data[fieldName] is string
+        && request.resource.data[fieldName].size() >= 10
+        && request.resource.data[fieldName].size() <= 40;
+    }
+
+    function validQuizScore() {
+      return signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'score', 'correct', 'total', 'bestStreak', 'timestamp'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 100
+        && request.resource.data.correct is int
+        && request.resource.data.correct >= 0
+        && request.resource.data.total is int
+        && request.resource.data.total >= request.resource.data.correct
+        && request.resource.data.total <= 50
+        && request.resource.data.bestStreak is int
+        && request.resource.data.bestStreak >= 0
+        && validIsoTimestamp('timestamp');
+    }
+
+    function validProgress(userId) {
+      return isOwner(userId)
+        && request.resource.data.keys().hasOnly([
+          'userId', 'visitedSteps', 'quizHighScore', 'quizAttempts', 'simulatorScores', 'lastUpdated'
+        ])
+        && request.resource.data.userId == userId
+        && (!('visitedSteps' in request.resource.data) || request.resource.data.visitedSteps is list)
+        && (!('quizHighScore' in request.resource.data)
+          || (request.resource.data.quizHighScore is int
+            && request.resource.data.quizHighScore >= 0
+            && request.resource.data.quizHighScore <= 100))
+        && (!('quizAttempts' in request.resource.data)
+          || (request.resource.data.quizAttempts is int && request.resource.data.quizAttempts >= 0))
+        && (!('simulatorScores' in request.resource.data) || request.resource.data.simulatorScores is map)
+        && validIsoTimestamp('lastUpdated');
+    }
+
+    function validSimulatorResult() {
+      return signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'role', 'score', 'maxScore', 'choices', 'timestamp'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.role in ['voter', 'candidate', 'officer']
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.maxScore is int
+        && request.resource.data.maxScore >= request.resource.data.score
+        && request.resource.data.maxScore <= 100
+        && request.resource.data.choices is list
+        && request.resource.data.choices.size() <= 20
+        && validIsoTimestamp('timestamp');
+    }
+
+    function validLeaderboard(docId) {
+      return isOwner(docId)
+        && request.resource.data.keys().hasOnly([
+          'userId', 'bestScore', 'bestStreak', 'totalAttempts', 'lastAttempt', 'displayName'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.bestScore is int
+        && request.resource.data.bestScore >= 0
+        && request.resource.data.bestScore <= 100
+        && request.resource.data.bestStreak is int
+        && request.resource.data.bestStreak >= 0
+        && request.resource.data.totalAttempts is int
+        && request.resource.data.totalAttempts >= 1
+        && (!('displayName' in request.resource.data)
+          || (request.resource.data.displayName is string
+            && request.resource.data.displayName.size() <= 80))
+        && validIsoTimestamp('lastAttempt');
+    }
+
+    function validFeedback() {
+      return signedIn()
+        && request.resource.data.keys().hasOnly([
+          'userId', 'message', 'rating', 'timestamp'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.message is string
+        && request.resource.data.message.size() >= 1
+        && request.resource.data.message.size() <= 2000
+        && request.resource.data.rating is int
+        && request.resource.data.rating >= 1
+        && request.resource.data.rating <= 5
+        && validIsoTimestamp('timestamp');
+    }
+
     match /quiz_scores/{doc} {
-      allow create: if request.auth != null;
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if validQuizScore();
+      allow read: if isOwner(resource.data.userId);
       allow update, delete: if false;
     }
 
-    // User progress: users can read/write their own data
     match /user_progress/{userId} {
-      allow read, write: if request.auth != null && request.auth.uid == userId;
+      allow read: if isOwner(userId);
+      allow create, update: if validProgress(userId);
+      allow delete: if false;
     }
 
-    // Simulator results: authenticated users can create
     match /simulator_results/{doc} {
-      allow create: if request.auth != null;
-      allow read: if request.auth != null && request.auth.uid == resource.data.userId;
+      allow create: if validSimulatorResult();
+      allow read: if isOwner(resource.data.userId);
       allow update, delete: if false;
     }
 
-    // Leaderboard: anyone can read, only authenticated can write
-    match /leaderboard/{doc} {
+    match /leaderboard/{userId} {
       allow read: if true;
-      allow create: if request.auth != null;
-      allow update, delete: if false;
+      allow create, update: if validLeaderboard(userId);
+      allow delete: if false;
     }
 
-    // Feedback: authenticated users can create
     match /feedback/{doc} {
-      allow create: if request.auth != null;
+      allow create: if validFeedback();
       allow read, update, delete: if false;
     }
 
-    // Default: deny all
     match /{document=**} {
       allow read, write: if false;
     }

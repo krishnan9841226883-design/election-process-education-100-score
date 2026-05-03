@@ -2,11 +2,13 @@
   "name": "electiq",
   "version": "1.0.0",
   "description": "ElectIQ - Interactive Election Process Education Platform powered by Google Gemini AI, Firebase, Google Maps, Google Charts, and Google Calendar",
+  "type": "module",
   "main": "index.html",
   "scripts": {
     "start": "npx serve . -l 3000",
-    "test": "echo 'Open tests/test.html in a browser to run tests'",
-    "lint": "npx eslint js/",
+    "test": "node tests/node-tests.mjs",
+    "test:browser": "echo \"Open tests/test.html in a browser to run the interactive browser suite\"",
+    "lint": "npx --yes eslint@8.57.1 js/ tests/node-tests.mjs",
     "deploy": "gcloud run deploy electiq-app --source . --region us-central1 --allow-unauthenticated --port 8080"
   },
   "keywords": ["election", "education", "gemini", "firebase", "google-services", "quiz", "accessibility"],
@@ -14,6 +16,9 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/vanithakavisri4-dev/election-process-education"
+    "url": "https://github.com/krishnan9841226883-design/election-process-education.git"
+  },
+  "devDependencies": {
+    "eslint": "8.57.1"
   }
 }

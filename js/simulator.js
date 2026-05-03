@@ -23,9 +23,6 @@ let totalScore = 0;
 /** @type {Array<Object>} History of choices made during simulation */
 let choiceHistory = [];
 
-/** @type {boolean} Whether the simulation is in progress */
-let isSimulating = false;
-
 /**
  * Initializes the simulator module.
  * Sets up role selection cards and event listeners.
@@ -123,7 +120,6 @@ function startSimulation(roleId) {
   currentStepIndex = 0;
   totalScore = 0;
   choiceHistory = [];
-  isSimulating = true;
 
   /* Hide role selection, show simulation area */
   const rolesSection = qs('#simulator-roles');
@@ -341,7 +337,6 @@ function showResults() {
     return;
   }
 
-  const role = SIMULATOR_ROLES[currentRole];
   const scenarios = SIMULATOR_SCENARIOS[currentRole];
   const maxScore = scenarios.reduce(
     (sum, step) => sum + Math.max(...step.choices.map((c) => c.points)),
@@ -430,7 +425,6 @@ function resetSimulation() {
   currentStepIndex = 0;
   totalScore = 0;
   choiceHistory = [];
-  isSimulating = false;
 
   const rolesSection = qs('#simulator-roles');
   const simArea = qs('#simulator-area');

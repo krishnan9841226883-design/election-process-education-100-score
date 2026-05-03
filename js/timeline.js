@@ -8,7 +8,6 @@
 import { ELECTION_TIMELINE, APP_CONFIG } from './constants.js';
 import { qs, qsa, createElement, storage } from './utils.js';
 import { announce, initKeyboardNav } from './accessibility.js';
-import { escapeHTML } from './security.js';
 import { saveUserProgress } from './firebase-config.js';
 
 /** @type {number} Currently active/expanded step index */

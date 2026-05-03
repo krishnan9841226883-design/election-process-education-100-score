@@ -4,6 +4,8 @@
  * @module constants
  */
 
+import { PUBLIC_CONFIG } from './public-config.js';
+
 /* ============================================================
  * APPLICATION CONFIGURATION
  * ============================================================ */
@@ -52,7 +54,7 @@ export const APP_CONFIG = Object.freeze({
   FONT_SIZE_STEP: 2,
   FONT_SIZE_DEFAULT: 16,
   LEADERBOARD_DEFAULT_LIMIT: 10,
-  MAPS_EMBED_API_KEY: 'AIzaSyBFw0Qbyq9zTFTd-tUY6dZWTgaQzuU17R8',
+  MAPS_EMBED_API_KEY: PUBLIC_CONFIG.mapsEmbedApiKey,
 });
 
 /** @constant {Object} ARIA_LABELS - Accessibility labels */
@@ -89,6 +91,8 @@ export const SECURITY = Object.freeze({
     'https://identitytoolkit.googleapis.com',
     'https://securetoken.googleapis.com',
     'https://www.google-analytics.com',
+    'https://analytics.google.com',
+    'https://firebaseinstallations.googleapis.com',
     'https://translate.googleapis.com',
   ],
   CSP_ALLOWED_FRAME_DOMAINS: [

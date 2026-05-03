@@ -145,8 +145,6 @@ export function initGoogleMaps() {
     return;
   }
 
-  const mapsApiKey = APP_CONFIG.MAPS_EMBED_API_KEY;
-
   /* Render the maps search interface */
   container.innerHTML = `
     <div class="maps__search">
@@ -165,7 +163,7 @@ export function initGoogleMaps() {
     <div class="maps__frame-container" id="maps-frame-container">
       <iframe id="maps-embed"
               class="maps__iframe"
-              src="https://www.google.com/maps/embed/v1/search?key=${mapsApiKey}&q=polling+stations+near+me"
+              src="${buildGoogleMapsSearchURL('polling stations near me')}"
               width="100%" height="400"
               style="border:0;border-radius:var(--radius-lg)"
               allowfullscreen loading="lazy"
@@ -214,11 +212,27 @@ function updateMapSearch(query) {
     return;
   }
 
-  const mapsApiKey = APP_CONFIG.MAPS_EMBED_API_KEY;
-  const encodedQuery = encodeURIComponent(query);
-  iframe.src = `https://www.google.com/maps/embed/v1/search?key=${mapsApiKey}&q=${encodedQuery}`;
+  iframe.src = buildGoogleMapsSearchURL(query);
   iframe.title = `Google Maps showing results for: ${query}`;
   announce(`Map updated to show results for: ${query}`);
+}
+
+/**
+ * Builds a Google Maps search embed URL.
+ * Uses the Maps Embed API when a public key is configured, otherwise falls back
+ * to the standard Google Maps embeddable search URL.
+ * @param {string} query - Search query.
+ * @returns {string} Google Maps iframe source URL.
+ */
+function buildGoogleMapsSearchURL(query) {
+  const encodedQuery = encodeURIComponent(query);
+  const mapsApiKey = APP_CONFIG.MAPS_EMBED_API_KEY;
+
+  if (mapsApiKey) {
+    return `https://www.google.com/maps/embed/v1/search?key=${encodeURIComponent(mapsApiKey)}&q=${encodedQuery}`;
+  }
+
+  return `https://www.google.com/maps?q=${encodedQuery}&output=embed`;
 }
 
 /* ============================================================
